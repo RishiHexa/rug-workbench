@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rug repeat explorer</title>
+<meta name="claude:search" content="A workbench for 25 rug photographs. Pick a rug, cut a rectangle, triangle or free polygon out of its field, then place copies of the piece on a plain canvas and rotate or flip them to test how the pattern repeats. Works like a pattern-tiling or motif-repeat sketchpad.">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f3ea,#12182b);--ink:light-dark(#1b1b22,#efe9dc);--mut:light-dark(#5d5a55,#a9a7a0);--red:#9b2226;--deep:#14213d;--acc:#e07a5f;--line:light-dark(#ddd3c2,#2b3350);--card:light-dark(#fffdf8,#1a2238)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px}
+button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.small{font-size:13px;color:var(--mut);margin:6px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--red);color:#fbf4e6;padding:18px 20px}
+header div{max-width:1400px;margin:auto}
+header h1{font-size:clamp(30px,4vw,44px)}header p{margin:4px 0 0;opacity:.92}
+.strips{background:var(--deep);padding:8px 16px 10px}
+.strips h3{color:#cfd3e0;font:600 13px Inter,sans-serif;margin:4px 0 6px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.strips h3 i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 6px}
+.strip:empty::before{content:'None yet. Use the marker buttons beside a rug\'s name to move it here.';color:#8d93a8;font-size:13px;padding:6px 0}
+.strip button{flex:none;border:3px solid transparent;background:none;padding:0;width:66px;min-height:0;position:relative;border-radius:4px}
+.strip button.done{border-color:#52b788}
+.strip button.done::after{content:'✓';position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#2d6a4f;color:#fff;font-size:12px;line-height:18px;text-align:center}
+.strip button[aria-current=true]{outline:3px solid var(--acc);outline-offset:1px}
+.strip img{display:block;width:60px;height:80px;object-fit:cover}
+#strip2 img{filter:grayscale(.5)}
+.strip span{display:block;color:#cfd3e0;font-size:10px;text-align:center;overflow:hidden;white-space:nowrap}
+</style>
+<header><div><h1>Rug repeat workbench</h1><p>Cut a piece out of a rug, then zoom into, place, rotate and flip copies on the canvas to test how the field repeats.</p></div></header>
+<div class="strips"><h3><span id="cnt1">Rugs</span><span><i style="background:#52b788"></i>Green = repeat done (saved layout)</span></h3><nav id="strip" class="strip" aria-label="Rugs"></nav>
+<h3 id="cnt3">Partial repeat</h3><nav id="strip3" class="strip" aria-label="Rugs with a partial repeat"></nav>
+<h3 id="cnt2">No repeat</h3><nav id="strip2" class="strip" aria-label="Rugs with no repeat"></nav></div>
+
+<style>
+main{max-width:1500px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:18px;align-items:start}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}@media(min-width:1001px){main>section{position:sticky;top:8px}}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.col{display:grid;gap:18px}
+section h2{font-size:24px;margin-bottom:4px}
+.step{font-size:13px;color:var(--acc);font-weight:600;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+.bar .sp{flex:1}
+.grp{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:8px 0;background:var(--bg)}
+.grp>b{display:block;font-size:13px;margin-bottom:2px}
+.grp .bar{margin:4px 0}
+label{font-size:14px;display:inline-flex;gap:6px;align-items:center}
+select,input[type=number]{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:0 8px}
+input[type=number]{width:70px}
+#view{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:4px}
+#wrap{position:relative;width:100%;touch-action:none;user-select:none}
+#rug{display:block;width:100%;height:auto}
+#sel{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}#sel.pan{cursor:grab}
+#pieces{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+#pieces div{flex:none;width:110px;border:2px solid var(--line);border-radius:6px;padding:4px;text-align:center;font-size:12px;background:var(--bg)}
+#pieces canvas{width:100%;height:80px;object-fit:contain;display:block;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/12px 12px}
+#pieces button{min-height:36px;width:100%;margin-top:4px;font-size:13px;padding:0 4px}
+#bview{overflow:auto;max-height:78vh;border:1px solid var(--line);border-radius:4px;background:#fff}
+#board{display:block;touch-action:none}
+#ref{width:100%;border-radius:4px;display:block}
+</style>
+<main>
+<div class="col">
+<section>
+ <p class="step">Step 1 · Study and cut</p>
+ <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between"><h2 id="rid">Rug</h2><span style="display:flex;gap:6px;flex-wrap:wrap"><button id="partRep" aria-pressed="false">Mark as partial repeat</button><button id="noRep" aria-pressed="false">Mark as no repeat</button></span></div>
+ <div class="bar" id="shapes">
+  <button data-s="rect" aria-pressed="true">Rectangle</button>
+  <button data-s="triangle" aria-pressed="false">Triangle</button>
+  <button data-s="polygon" aria-pressed="false">Polygon</button>
+  <button data-s="pan" aria-pressed="false">Pan</button>
+  <span class="sp"></span>
+  <button id="zo" aria-label="Zoom out">−</button><button id="zr">100%</button><button id="zi" aria-label="Zoom in">+</button>
+ </div>
+ <div id="view"><div id="wrap"><img id="rug" alt=""><canvas id="sel"></canvas></div></div>
+ <p class="small" id="hint"></p>
+ <div class="bar"><button id="cut" disabled>Cut piece</button><button id="clr">Clear selection</button></div>
+</section>
+<section>
+ <p class="step">Step 2 · Pieces</p>
+ <div id="pieces"></div>
+ <p class="small" id="noP">No pieces yet. Cut one from the rug above.</p>
+</section>
+</div>
+<section>
+ <p class="step">Step 3 · Rebuild the repeat</p>
+ <h2>Canvas</h2>
+ <div class="grp"><b>Selected piece or group</b>
+  <div class="bar">
+   <button id="r90" disabled>Rotate 90°</button><button id="r180" disabled>Rotate 180°</button>
+   <button id="fh" disabled>Flip ↔</button><button id="fv" disabled>Flip ↕</button>
+   <button id="dup" disabled>Duplicate</button><button id="dR" disabled aria-label="Duplicate to the right">Copy →</button><button id="dD" disabled aria-label="Duplicate below">Copy ↓</button><button id="del" disabled>Delete</button><button id="selAll">Select all</button>
+  </div>
+  <p class="small" id="selInfo" style="margin:0"></p>
+ </div>
+ <div class="grp"><b>Repeat the selection (one piece or a whole group)</b>
+  <div class="bar">
+   <label>Columns <input type="number" id="nc" min="1" max="30" value="2"></label>
+   <label>Rows <input type="number" id="nr" min="1" max="30" value="2"></label>
+   <label>Layout <select id="lay">
+    <option value="straight">Straight (slide only)</option>
+    <option value="mirH">Mirror across columns</option>
+    <option value="mirV">Mirror across rows</option>
+    <option value="mir" selected>Mirror both ways</option>
+    <option value="rot">Half-turn every other</option>
+    <option value="brick">Brick (half-step rows)</option>
+    <option value="drop">Half-drop (half-step columns)</option>
+   </select></label>
+   <button id="fill" disabled>Fill repeat</button>
+  </div>
+ </div>
+ <div class="bar">
+  <button id="snap" aria-pressed="true">Snap edges</button>
+  <button id="cmp" aria-pressed="false">Show rug beside</button>
+  <button id="undo" disabled>Undo</button><button id="wipe">Clear canvas</button><span id="stat"></span>
+  <span class="sp"></span>
+  <button id="bzo" aria-label="Canvas zoom out">−</button><button id="bzr">Fit</button><button id="bzi" aria-label="Canvas zoom in">+</button>
+ </div>
+ <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px" id="cmpWrap">
+  <div id="bview"><canvas id="board" width="1600" height="1200"></canvas></div>
+  <div id="refBox" hidden style="width:180px"><img id="ref" alt="Rug for comparison"><p class="small">Original</p></div>
+ </div>
+ <style>#symBox{margin-top:12px;background:#14213d;border-radius:6px;padding:10px;color:#cfd3e0}#sym{display:block;width:100%;height:auto}#symBox p{margin:6px 0 0;font-size:13px}#symKey{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin-top:6px}#symKey i{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-1px;border-radius:2px}#stat{font-size:13px;color:var(--mut)}</style>
+ <div id="symBox"><b style="font-family:Marcellus,serif;font-size:20px;font-weight:400;color:#efe9dc">Repeat diagram</b>
+ <canvas id="sym" width="900" height="360"></canvas>
+ <div id="symKey"></div>
+ <p>Each cell is one piece on the canvas, coloured by which cut piece it is (key above). The triangle shows its orientation: ◣ original, ◢ flipped ↔, ◤ flipped ↕, ◥ turned 180°. A quarter-turn shows as the triangle rotated 90°.</p></div>
+ <p class="small">Click a piece to select it; Shift-click to add more pieces to a group; drag to move the selection. Keys: R rotate, H / V flip, D duplicate, Delete remove, arrows nudge (Shift = 10px).</p>
+</section>
+</main>
+
+<script>
+{
+const IDS=[["ADWL-23010","0001"],["PAEM-623","0001"],["PAEM-535","0001"],["SVTK-90","0001"],["PAE-4451","0001"],["PAE-4483","0001"],["SKPS-314","0001"],["AKWS-9005","0001"],["SKWV-57","0005"],["TRC-138","0005"],["PAEM-605","0001"],["LCA-2353","0005"],["PAE-4450","0001"],["PAEM-522","0001"],["LCA-2351","0009"],["PAEM-686","0001"],["PAE-4448","0001"],["PAE-4307","0001"],["PAE-4500","0001"],["PAE-6341","0001"],["PAEM-1236","0001"],["SKPS-306","0001"],["TOP-1514","0003"],["PAE-4476","0001"],["TRM-15443","0003"],["ADWP-23001",""],["PDRC-52",""],["PKWL-448",""],["SKWV-124",""],["TLR-69",""],["LSEA-1045",""],["SKWL-339",""],["AKWS-13027",""],["PAEM-1186",""],["QNQ-10",""],["QNQ-1505",""],["PAEM-334",""],["SKWV-120",""],["ESH-1413",""],["SATK-114",""],["PAEM-346",""],["SKWV-119",""],["QM-401",""],["PAEM-490",""],["QNQ-55",""],["PAEM-383",""],["PAE-5166",""],["PAEM-352",""],["AIBZ-1003",""]];
+const $=i=>document.getElementById(i),f=([a,b])=>b?a+'-'+b+'.jpg':a+'.jpg';
+const ST={};const st=id=>ST[id]||(ST[id]={done:false,no:false,part:false});
+function renderStrips(){const btn=(r,i)=>`<button data-i="${i}" aria-label="${r[0]}" class="${st(r[0]).done?'done':''}" aria-current="${i==cur}"><img src="th/${f(r)}" alt="" loading="lazy"><span>${r[0]}</span></button>`;
+ const A=[],B=[],P=[];IDS.forEach((r,i)=>(st(r[0]).no?B:st(r[0]).part?P:A).push(btn(r,i)));$('strip').innerHTML=A.join('');$('strip2').innerHTML=B.join('');$('strip3').innerHTML=P.join('');$('cnt3').textContent=`Partial repeat · ${P.length}`;
+ const d=IDS.filter(r=>st(r[0]).done&&!st(r[0]).no&&!st(r[0]).part).length;$('cnt1').textContent=`Rugs with a repeat · ${A.length} (${d} done)`;$('cnt2').textContent=`No repeat · ${B.length}`;
+ $('noRep').setAttribute('aria-pressed',st(IDS[cur][0]).no);$('noRep').textContent=st(IDS[cur][0]).no?'Marked: no repeat (click to undo)':'Mark as no repeat';$('partRep').setAttribute('aria-pressed',st(IDS[cur][0]).part);$('partRep').textContent=st(IDS[cur][0]).part?'Marked: partial repeat (click to undo)':'Mark as partial repeat'}
+
+/* ---- selection ---- */
+const img=$('rug'),sel=$('sel'),sx=sel.getContext('2d');
+let shape='rect',pts=[],drag=null,cur=0,Z=1,panS=null;const view=$('view'),wrap=$('wrap');
+const hints={rect:'Drag on the rug to draw a rectangle.',pan:'Drag to move around the zoomed rug. Ctrl + scroll or the buttons zoom.',triangle:'Click three points on the rug.',polygon:'Click points on the rug; click the first point (or double-click) to close.'};
+function setShape(s){shape=s;sel.classList.toggle('pan',s=='pan');pts=[];drag=null;document.querySelectorAll('#shapes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s==s));$('hint').textContent=hints[s];drawSel()}
+const closed=()=>shape=='rect'?pts.length==4:shape=='triangle'?pts.length==3:pts.closed;
+function sizeSel(){sel.width=img.naturalWidth;sel.height=img.naturalHeight;drawSel()}
+function drawSel(){sx.clearRect(0,0,sel.width,sel.height);if(!pts.length)return;
+ const lw=sel.width/300/Math.sqrt(Z);sx.lineWidth=lw;sx.beginPath();pts.forEach((p,i)=>i?sx.lineTo(p[0],p[1]):sx.moveTo(p[0],p[1]));
+ if(closed()){sx.closePath();sx.fillStyle='rgba(0,0,0,.45)';sx.save();sx.beginPath();sx.rect(0,0,sel.width,sel.height);pts.forEach((p,i)=>i?sx.lineTo(p[0],p[1]):sx.moveTo(p[0],p[1]));sx.closePath();sx.fill('evenodd');sx.restore();
+  sx.beginPath();pts.forEach((p,i)=>i?sx.lineTo(p[0],p[1]):sx.moveTo(p[0],p[1]));sx.closePath()}
+ sx.strokeStyle='#ffd166';sx.stroke();
+ pts.forEach(p=>{sx.beginPath();sx.arc(p[0],p[1],lw*2.5,0,7);sx.fillStyle='#e07a5f';sx.fill()});
+ $('cut').disabled=!closed()}
+const pos=e=>{const r=sel.getBoundingClientRect();return[(e.clientX-r.left)*sel.width/r.width,(e.clientY-r.top)*sel.height/r.height]};
+sel.addEventListener('pointerdown',e=>{const p=pos(e);
+ if(shape=='pan'){sel.setPointerCapture(e.pointerId);panS=[e.clientX,e.clientY,view.scrollLeft,view.scrollTop];return}
+ if(shape=='rect'){sel.setPointerCapture(e.pointerId);drag=p;pts=[p,p,p,p];return}
+ if(closed()&&!(shape=='polygon'))pts=[];if(shape=='polygon'&&pts.closed)pts=[];
+ if(shape=='polygon'&&pts.length>2){const d=Math.hypot(p[0]-pts[0][0],p[1]-pts[0][1]);if(d<sel.width/60){pts.closed=true;drawSel();return}}
+ pts.push(p);drawSel()});
+sel.addEventListener('pointermove',e=>{if(panS){view.scrollLeft=panS[2]-(e.clientX-panS[0]);view.scrollTop=panS[3]-(e.clientY-panS[1]);return}
+ if(!drag)return;const p=pos(e),ex=p[0],ey=p[1];pts=[drag,[ex,drag[1]],[ex,ey],[drag[0],ey]];drawSel()});
+sel.addEventListener('pointerup',()=>{panS=null;if(drag){drag=null;if(Math.abs(pts[1][0]-pts[0][0])<4||Math.abs(pts[2][1]-pts[0][1])<4)pts=[];drawSel()}});
+function zoom(z,cx,cy){const r=view.getBoundingClientRect();cx??=r.width/2;cy??=r.height/2;const old=Z;Z=Math.min(8,Math.max(1,z));const k=Z/old,ax=view.scrollLeft+cx,ay=view.scrollTop+cy;wrap.style.width=Z*100+'%';view.scrollLeft=ax*k-cx;view.scrollTop=ay*k-cy;$('zr').textContent=Math.round(Z*100)+'%'}
+$('zi').onclick=()=>zoom(Z*1.5);$('zo').onclick=()=>zoom(Z/1.5);$('zr').onclick=()=>zoom(1);
+view.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const r=view.getBoundingClientRect();zoom(Z*(e.deltaY<0?1.2:1/1.2),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+sel.addEventListener('dblclick',()=>{if(shape=='polygon'&&pts.length>2){pts.closed=true;drawSel()}});
+$('shapes').onclick=e=>{const b=e.target.closest('button');if(b)setShape(b.dataset.s)};
+$('clr').onclick=()=>{pts=[];drawSel()};
+
+/* ---- pieces ---- */
+const pieces=[];let pn=0;
+function cutC(P,im){const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0;
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));const g=c.getContext('2d');
+ g.beginPath();P.forEach((p,i)=>i?g.lineTo(p[0]-x0,p[1]-y0):g.moveTo(p[0]-x0,p[1]-y0));g.closePath();g.clip();g.drawImage(im,-x0,-y0);return c}
+$('cut').onclick=()=>{const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);if(Math.max(...xs)-Math.min(...xs)<4||Math.max(...ys)-Math.min(...ys)<4)return;
+ const P=pts.map(p=>[Math.round(p[0]),Math.round(p[1])]);pieces.push({c:cutC(P,img),pts:P,shape,name:IDS[cur][0]+' · '+shape+' '+(pieces.length+1)});renderPieces();queueSave()};
+function renderPieces(){$('noP').hidden=pieces.length>0;const box=$('pieces');box.innerHTML='';
+ pieces.forEach((p,i)=>{const d=document.createElement('div'),t=document.createElement('canvas');t.width=p.c.width;t.height=p.c.height;t.getContext('2d').drawImage(p.c,0,0);
+  const s=document.createElement('span');s.textContent=p.name;const b=document.createElement('button');b.textContent='Place on canvas';b.onclick=()=>place(i);
+  const x=document.createElement('button');x.textContent='Remove';x.setAttribute('aria-label','Remove piece '+p.name);x.onclick=()=>removePiece(i);d.append(t,s,b,x);box.append(d)})}
+function removePiece(i){const n=items.filter(it=>it.p==i).length;
+ if(n&&!(removePiece.ok===i)){removePiece.ok=i;$('stat').textContent='This piece is used '+n+'× on the canvas. Click Remove again to delete it and its copies.';return}
+ removePiece.ok=null;hist=[];$('undo').disabled=true;pieces.splice(i,1);items=items.filter(it=>it.p!=i).map(it=>({...it,p:it.p>i?it.p-1:it.p}));one(-1);renderPieces();queueSave();draw()}
+
+/* ---- board ---- */
+const bd=$('board'),bx=bd.getContext('2d');let items=[],act=-1,hist=[],snap=true,mv=null,BZ=1;
+function bfit(){const w=$('bview').clientWidth-2;BZ=w/bd.width;bd.style.width=w+'px'}
+function bzoom(z){BZ=Math.min(4,Math.max(.2,z));bd.style.width=bd.width*BZ+'px'}
+$('bzi').onclick=()=>bzoom(BZ*1.25);$('bzo').onclick=()=>bzoom(BZ/1.25);$('bzr').onclick=bfit;new ResizeObserver(()=>{if(!bd.style.width)bfit()}).observe($('bview'));
+const save=()=>{hist.push(JSON.stringify(items));if(hist.length>60)hist.shift();$('undo').disabled=false};
+const S=new Set(),selI=()=>[...S].filter(i=>items[i]).sort((a,b)=>a-b),one=i=>{S.clear();if(i>=0)S.add(i);act=i};
+function place(i){save();const p=pieces[i].c,sc=Math.min(1,300/Math.max(p.width,p.height));
+ const X0=items.length?bbox(items.map((_,k)=>k))[2]+20:20;items.push({p:i,x:X0+p.width*sc/2,y:p.height*sc/2+20,w:p.width*sc,h:p.height*sc,r:0,fx:1,fy:1});one(items.length-1);draw()}
+const dims=it=>it.r%180?[it.h,it.w]:[it.w,it.h];
+function bbox(ix){let a=1e9,b=1e9,c=-1e9,d=-1e9;ix.forEach(i=>{const it=items[i],[w,h]=dims(it);a=Math.min(a,it.x-w/2);b=Math.min(b,it.y-h/2);c=Math.max(c,it.x+w/2);d=Math.max(d,it.y+h/2)});return[a,b,c,d]}
+function draw(){S.forEach(i=>{if(!items[i])S.delete(i)});if(!S.size)act=-1;drawSym();queueSave();bx.fillStyle='#fff';bx.fillRect(0,0,bd.width,bd.height);
+ items.forEach(it=>{bx.save();bx.translate(it.x,it.y);bx.rotate(it.r*Math.PI/180);bx.scale(it.fx,it.fy);bx.drawImage(pieces[it.p].c,-it.w/2,-it.h/2,it.w,it.h);bx.restore()});
+ bx.strokeStyle='#e07a5f';bx.lineWidth=3;bx.setLineDash([8,6]);S.forEach(i=>{const it=items[i],[w,h]=dims(it);bx.strokeRect(it.x-w/2,it.y-h/2,w,h)});
+ if(S.size>1){const[a,b,c,d]=bbox(selI());bx.strokeStyle='#14213d';bx.setLineDash([]);bx.lineWidth=4;bx.strokeRect(a,b,c-a,d-b)}bx.setLineDash([]);
+ ['r90','r180','fh','fv','dup','dR','dD','del','fill'].forEach(k=>$(k).disabled=!S.size);
+ $('selInfo').textContent=S.size>1?S.size+' pieces selected as a group: moves, flips, copies and Fill repeat act on the whole group.':S.size?'1 piece selected. Shift-click (or Select all) to build a group.':'Nothing selected.'}
+const bpos=e=>{const r=bd.getBoundingClientRect();return[(e.clientX-r.left)*bd.width/r.width,(e.clientY-r.top)*bd.height/r.height]};
+bd.addEventListener('pointerdown',e=>{const[x,y]=bpos(e);let hit=-1;
+ for(let i=items.length-1;i>=0;i--){const it=items[i],[w,h]=dims(it);if(Math.abs(x-it.x)<=w/2&&Math.abs(y-it.y)<=h/2){hit=i;break}}
+ if(e.shiftKey||e.ctrlKey||e.metaKey){if(hit>=0){S.has(hit)?S.delete(hit):S.add(hit);act=hit}draw();return}
+ if(hit<0){one(-1);draw();return}
+ if(!S.has(hit))one(hit);else act=hit;
+ save();mv={x,y,start:selI().map(i=>[i,items[i].x,items[i].y])};bd.setPointerCapture(e.pointerId);draw()});
+bd.addEventListener('pointermove',e=>{if(!mv)return;const[x,y]=bpos(e);let dx=x-mv.x,dy=y-mv.y;
+ if(snap){const ix=selI(),T=14;const g=()=>{const[a,b,c,d]=bbox(ix);return[a,b,c,d]};mv.start.forEach(([i,ox,oy])=>{items[i].x=ox+dx;items[i].y=oy+dy});
+  const[a,b,c,d]=g();let sx=0,sy=0;for(const[j,o]of items.entries()){if(S.has(j))continue;const[ow,oh]=dims(o),L=o.x-ow/2,R=o.x+ow/2,Tp=o.y-oh/2,Bt=o.y+oh/2;
+   for(const[e1,t]of[[a,R],[c,L],[a,L],[c,R]])if(!sx&&Math.abs(e1-t)<T)sx=t-e1;for(const[e1,t]of[[b,Bt],[d,Tp],[b,Tp],[d,Bt]])if(!sy&&Math.abs(e1-t)<T)sy=t-e1}dx+=sx;dy+=sy}
+ mv.start.forEach(([i,ox,oy])=>{items[i].x=ox+dx;items[i].y=oy+dy});draw()});
+bd.addEventListener('pointerup',()=>{mv=null});
+/* transform a set of items about their combined centre. kind: r90 r180 fh fv */
+function xf(list,kind,cx,cy){list.forEach(it=>{let dx=it.x-cx,dy=it.y-cy;
+ if(kind=='r90'){[dx,dy]=[-dy,dx];it.r=(it.r+90)%360}
+ if(kind=='r180'){dx=-dx;dy=-dy;it.r=(it.r+180)%360}
+ if(kind=='fh'){dx=-dx;it.r=(360-it.r)%360;it.fx*=-1}
+ if(kind=='fv'){dy=-dy;it.r=(360-it.r)%360;it.fy*=-1}
+ it.x=cx+dx;it.y=cy+dy})}
+const gop=k=>{const ix=selI();if(!ix.length)return;save();const[a,b,c,d]=bbox(ix);xf(ix.map(i=>items[i]),k,(a+c)/2,(b+d)/2);draw()};
+['r90','r180','fh','fv'].forEach(k=>$(k).onclick=()=>gop(k));
+function copyGroup(dx,dy){const ix=selI();if(!ix.length)return;save();const[a,b,c,d]=bbox(ix),w=c-a,h=d-b;S.clear();
+ ix.forEach(i=>{items.push({...items[i],x:items[i].x+dx*w,y:items[i].y+dy*h});S.add(items.length-1)});act=items.length-1;draw()}
+$('dup').onclick=()=>copyGroup(1,0);$('dR').onclick=()=>copyGroup(1,0);$('dD').onclick=()=>copyGroup(0,1);
+$('selAll').onclick=()=>{S.clear();items.forEach((_,i)=>S.add(i));act=items.length-1;draw()};
+$('fill').onclick=()=>{const ix=selI();if(!ix.length)return;save();const[a,b,c,d]=bbox(ix),w=c-a,h=d-b,cx=(a+c)/2,cy=(b+d)/2,
+ C=Math.min(30,+$('nc').value||1),Rw=Math.min(30,+$('nr').value||1),L=$('lay').value,base=ix.map(i=>({...items[i]}));
+ for(let j=0;j<Rw;j++)for(let i=0;i<C;i++){if(!i&&!j)continue;const g=base.map(o=>({...o}));
+  if((L=='mirH'||L=='mir')&&i%2)xf(g,'fh',cx,cy);if((L=='mirV'||L=='mir')&&j%2)xf(g,'fv',cx,cy);if(L=='rot'&&(i+j)%2)xf(g,'r180',cx,cy);
+  let ox=i*w,oy=j*h;if(L=='brick'&&j%2)ox+=w/2;if(L=='drop'&&i%2)oy+=h/2;g.forEach(o=>{o.x+=ox;o.y+=oy;items.push(o)})}
+ const need=[a+(C+1)*w,b+(Rw+1)*h];if(need[0]>bd.width||need[1]>bd.height){bd.width=Math.max(bd.width,Math.ceil(need[0]));bd.height=Math.max(bd.height,Math.ceil(need[1]));bfit()}draw()};
+$('cmp').onclick=()=>{const on=$('refBox').hidden;$('refBox').hidden=!on;$('cmp').setAttribute('aria-pressed',on);bfit()};
+$('del').onclick=()=>{const ix=selI();if(!ix.length)return;save();items=items.filter((_,i)=>!S.has(i));one(-1);draw()};
+$('undo').onclick=()=>{if(!hist.length)return;items=JSON.parse(hist.pop());one(-1);$('undo').disabled=!hist.length;draw()};
+$('wipe').onclick=()=>{if(!items.length)return;save();items=[];one(-1);draw()};
+$('snap').onclick=()=>{snap=!snap;$('snap').setAttribute('aria-pressed',snap)};
+document.addEventListener('keydown',e=>{if(e.key.toLowerCase()=='a'&&(e.ctrlKey||e.metaKey)&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();$('selAll').click();return}if(!S.size||/INPUT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase(),n=e.shiftKey?10:1;
+ if(k=='r')$('r90').click();else if(k=='h')$('fh').click();else if(k=='v')$('fv').click();else if(k=='d')$('dup').click();
+ else if(k=='delete'||k=='backspace')$('del').click();
+ else if(k.startsWith('arrow')){e.preventDefault();{const ix=selI();save();ix.forEach(i=>{const it=items[i];if(k=='arrowleft')it.x-=n;if(k=='arrowright')it.x+=n;if(k=='arrowup')it.y-=n;if(k=='arrowdown')it.y+=n});draw()}}});
+
+
+/* ---- save / load ---- */
+let SEED={};const seedP=fetch('saved-layouts.json').then(r=>r.ok?r.json():{}).then(j=>{SEED=j||{}}).catch(()=>{});
+let db=null,loaded=false,tmr=null,dirty=false;
+const KEY=id=>'rugwb:'+id,stat=t=>$('stat').textContent=t;
+(window.claude?.use?.('db')||Promise.resolve(null)).then(d=>{db=d;markAll();if(img.complete&&img.naturalWidth)load(IDS[cur][0])}).catch(()=>{});
+function snapshot(){return{noRepeat:st(IDS[cur][0]).no,partialRepeat:st(IDS[cur][0]).part,set:{nc:+$('nc').value||2,nr:+$('nr').value||2,lay:$('lay').value,snap,cmp:!$('refBox').hidden},pieces:pieces.map(p=>({pts:p.pts,shape:p.shape,name:p.name})),items:items.map(({p,x,y,w,h,r,fx,fy})=>({p,x,y,w,h,r,fx,fy})),bw:bd.width,bh:bd.height,saved:Date.now()}}
+function queueSave(){if(!loaded)return;dirty=true;stat('Saving…');clearTimeout(tmr);tmr=setTimeout(flush,700)}
+async function flush(){clearTimeout(tmr);if(!dirty||!loaded)return;dirty=false;const id=IDS[cur][0],d=snapshot();mark(id,d.items.length>0,d.noRepeat,d.partialRepeat);
+ try{localStorage.setItem(KEY(id),JSON.stringify(d))}catch(e){}
+ if(db){try{await db.doc('rugs/'+id).set({data:JSON.stringify(d)});stat('Saved')}catch(e){stat('Saved in this browser only')}}else stat('Saved in this browser only')}
+async function load(id){if(id!=IDS[cur][0])return;let d=null,src='';
+ if(db){try{const sn=await db.doc('rugs/'+id).get();if(sn.exists){d=JSON.parse(sn.data().data);src='db'}}catch(e){}}
+ if(!d){try{d=JSON.parse(localStorage.getItem(KEY(id))||'null')}catch(e){}}
+ if(!d){await seedP;if(SEED[id])d=SEED[id]}
+ if(id!=IDS[cur][0])return;
+ if(loaded&&!d)return;
+ let inf=null;if(d&&!d.set&&d.items&&d.items.length)inf=infer(d.items);setSettings(d&&d.set||inf);
+ if(d){pieces.length=0;d.pieces.forEach(p=>pieces.push({...p,c:cutC(p.pts,img)}));items=d.items.filter(it=>pieces[it.p]);bd.width=d.bw||1600;bd.height=d.bh||1200;bfit()}
+ loaded=true;renderPieces();one(-1);draw();dirty=false;clearTimeout(tmr);stat(!d?'Nothing saved yet for this rug':d.set?'Loaded saved layout':inf?'Loaded layout. Columns, rows and layout were worked out from it: change any of them to save':'Loaded layout. Its repeat settings could not be worked out, so defaults are shown');mark(id,!!(d&&d.items&&d.items.length),!!(d&&d.noRepeat),!!(d&&d.partialRepeat))}
+function setSettings(t){t=t||{};$('nc').value=t.nc||2;$('nr').value=t.nr||2;$('lay').value=t.lay||'mir';snap=t.snap!==false;$('snap').setAttribute('aria-pressed',snap);
+ const c=!!t.cmp;$('refBox').hidden=!c;$('cmp').setAttribute('aria-pressed',c)}
+['nc','nr','lay'].forEach(k=>$(k).addEventListener('change',queueSave));$('snap').addEventListener('click',queueSave);$('cmp').addEventListener('click',queueSave);
+function mark(id,on,no,part){const t=st(id);t.done=on;if(no!==undefined)t.no=no;if(part!==undefined)t.part=part;renderStrips()}
+async function markAll(){await seedP;for(const[k,d]of Object.entries(SEED)){const t=st(k);t.done=!!d.items?.length;t.no=!!d.noRepeat;t.part=!!d.partialRepeat}for(const r of IDS){try{const d=JSON.parse(localStorage.getItem(KEY(r[0]))||'null');if(d){const t=st(r[0]);t.done=!!d.items?.length;t.no=!!d.noRepeat;t.part=!!d.partialRepeat}}catch(e){}}
+ if(db){try{const q=await db.collection('rugs').get();q.docs.forEach(sn=>{try{const d=JSON.parse(sn.data().data),t=st(sn.id);t.done=!!d.items?.length;t.no=!!d.noRepeat;t.part=!!d.partialRepeat}catch(e){}})}catch(e){}}renderStrips()}
+addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+
+
+/* work out cols/rows/layout from an older save that has none */
+function infer(its){if(new Set(its.map(t=>t.p)).size!=1)return null;
+ const D=t=>t.r%180?[t.h,t.w]:[t.w,t.h],[w,h]=D(its[0]);if(its.some(t=>{const[a,b]=D(t);return Math.abs(a-w)>1||Math.abs(b-h)>1}))return null;
+ const x0=Math.min(...its.map(t=>t.x)),y0=Math.min(...its.map(t=>t.y)),near=v=>Math.abs(v-Math.round(v))<.06;
+ const cls={straight:()=>0,brick:()=>0,drop:()=>0,mirH:(i,j)=>i%2,mirV:(i,j)=>j%2,rot:(i,j)=>(i+j)%2,mir:(i,j)=>i%2*2+j%2};
+ for(const L of['straight','brick','drop','mirH','mirV','rot','mir']){let ok=true,mi=0,mj=0;const seen={};
+  for(const t of its){let gj=(t.y-y0)/h,gi=(t.x-x0)/w;
+   if(L=='brick'){const j=Math.round(gj);gi-=(j%2)*.5}
+   if(L=='drop'){const i=Math.round(gi);gj-=(i%2)*.5}
+   if(!near(gi)||!near(gj)){ok=false;break}
+   const i=Math.round(gi),j=Math.round(gj),c=cls[L](i,j),k=[t.r,t.fx,t.fy].join();mi=Math.max(mi,i);mj=Math.max(mj,j);
+   if(seen[c]!==undefined&&seen[c]!=k){ok=false;break}seen[c]=k}
+  if(ok&&(L=='straight'||L=='brick'||L=='drop'||new Set(Object.values(seen)).size>1))return{nc:mi+1,nr:mj+1,lay:L,snap:true,cmp:false}}
+ return null}
+
+/* ---- symbol diagram ---- */
+const sy=$('sym'),sg=sy.getContext('2d');
+function drawSym(){const W=sy.width,H=sy.height;sg.fillStyle='#14213d';sg.fillRect(0,0,W,H);if(!items.length){sg.fillStyle='#8d93a8';sg.font='18px Inter,sans-serif';sg.fillText('Place pieces on the canvas to see their pattern here.',20,40);return}
+ const B=items.map(it=>{const[w,h]=dims(it);return[it.x-w/2,it.y-h/2,it.x+w/2,it.y+h/2]});
+ const x0=Math.min(...B.map(b=>b[0])),y0=Math.min(...B.map(b=>b[1])),x1=Math.max(...B.map(b=>b[2])),y1=Math.max(...B.map(b=>b[3]));
+ const k=Math.min((W-20)/(x1-x0),(H-20)/(y1-y0)),ox=(W-(x1-x0)*k)/2,oy=(H-(y1-y0)*k)/2;
+ sg.strokeStyle='#8d93a8';sg.lineWidth=1;
+ items.forEach((it,i)=>{const b=B[i],X=ox+(b[0]-x0)*k,Y=oy+(b[1]-y0)*k,w=(b[2]-b[0])*k,h=(b[3]-b[1])*k;sg.strokeRect(X,Y,w,h);
+  const s=Math.min(w,h)*.32;sg.save();sg.translate(X+w/2,Y+h/2);sg.rotate(it.r*Math.PI/180);sg.scale(it.fx,it.fy);
+  sg.beginPath();sg.moveTo(-s,-s);sg.lineTo(-s,s);sg.lineTo(s,s);sg.closePath();sg.fillStyle=PC[it.p%PC.length];sg.fill();if(S.has(i)){sg.strokeStyle='#fff';sg.lineWidth=2/Math.max(1,1);sg.stroke()}sg.restore()});
+ renderKey()}
+const PC=['#e9c46a','#e07a5f','#8ecae6','#90be6d','#cdb4db','#f4a261','#ffffff','#b5838d'];
+function renderKey(){const used=[...new Set(items.map(it=>it.p))].sort((a,b)=>a-b);$('symKey').innerHTML=used.map(p=>`<span><i style="background:${PC[p%PC.length]}"></i>${esc(pieces[p]?.name||'piece')}</span>`).join('')}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+/* ---- rug choice ---- */
+async function show(i){await flush();cur=i;items=[];pieces.length=0;hist=[];S.clear();act=-1;$('undo').disabled=true;loaded=false;renderPieces();draw();const r=IDS[i];$('rid').textContent=r[0];img.alt='Rug '+r[0];zoom(1);img.onload=()=>{sizeSel();load(r[0])};img.src='hi/'+f(r);$('ref').src='th/'+f(r);pts=[];
+ renderStrips();document.querySelector(`.strip button[data-i="${i}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'});
+ if(location.hash!='#'+r[0])history.replaceState(null,'','#'+r[0])}
+$('strip').onclick=$('strip2').onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)};
+$('noRep').onclick=()=>{if(!loaded)return;const t=st(IDS[cur][0]);t.no=!t.no;if(t.no)t.part=false;dirty=true;renderStrips();flush()};
+$('partRep').onclick=()=>{if(!loaded)return;const t=st(IDS[cur][0]);t.part=!t.part;if(t.part)t.no=false;dirty=true;renderStrips();flush()};
+$('strip3').onclick=$('strip').onclick;
+const k=IDS.findIndex(r=>'#'+r[0]==location.hash);setShape('rect');show(k<0?0:k);renderPieces();draw();markAll();
+}
+</script>
+</body></html>
